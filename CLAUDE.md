@@ -9,10 +9,11 @@ corresponding Java implementation in the repository `RucksackSolver-Java`, this 
 version. The repository is an application, it is **not** published as a NuGet package: no
 `GeneratePackageOnBuild`, no push script. There is also no installer and no setup project.
 
-One solution `src/RucksackSolver.sln` with exactly one project:
+One solution `src/RucksackSolver.sln` with exactly two projects:
 
 - `src/RucksackSolver/RucksackSolver.csproj`, `OutputType` `WinExe`, `UseWindowsForms`, the whole
   application.
+- `src/RucksackSolver.Tests/RucksackSolver.Tests.csproj`, MSTest, added in version 1.0.8.0.
 
 Layout inside `src/RucksackSolver`:
 
@@ -37,6 +38,22 @@ Layout inside `src/RucksackSolver`:
 - `RucksackObjects.xml`, `License.txt`: copied to the output directory on every build.
   `Rucksack.ico`: the application icon.
 
+Layout inside `src/RucksackSolver.Tests`:
+
+- `RucksackSolverTests.cs`: the optimal solution, a capacity above the sum of the prices, the empty
+  object list, a capacity of zero, a negative capacity, the two written files and the four FPTAS
+  cases.
+- `ConfigLoaderTests.cs`: the configuration shipped with the application, a written file, a
+  configuration without objects, a missing file, broken XML and the inner exception.
+- `FileWriterTests.cs`: the rows of the table, a table without objects, the timestamp, the written
+  solution and the appending.
+- `TestDataProvider.cs`: the three objects of the textbook example with the known optimum 220 at a
+  capacity of 50, used by the solver tests.
+- `GlobalUsings.cs`: all usings of the test project.
+- The project has no own copy of `RucksackObjects.xml`. It links the file of the application
+  project as `TestData\RucksackObjects.xml` with `CopyToOutputDirectory=Always`, so that a broken
+  shipped configuration fails a test instead of only failing at runtime.
+
 Repository root: `README.md` (the only user documentation, with the configuration sample and the
 screenshot), `Changelog.md`, `License.txt` (MIT), `Screenshot.PNG`, `.gitignore` and
 `.gitattributes`. `src` additionally holds `.editorconfig` and a second copy of `Rucksack.ico` and
@@ -48,10 +65,15 @@ screenshot), `Changelog.md`, `License.txt` (MIT), `Screenshot.PNG`, `.gitignore`
 dotnet build src/RucksackSolver.sln -c Release
 ```
 
-- Single target framework `net9.0-windows` in the project, no multi-targeting.
-  `RuntimeIdentifiers` is `win-x64`. The application is Windows only, it uses Windows Forms.
-- All build properties live directly in `RucksackSolver.csproj`. There is **no**
-  `Directory.Build.props` in this repository.
+```powershell
+dotnet test src/RucksackSolver.sln -c Release
+```
+
+- Single target framework `net10.0-windows` in both projects, no multi-targeting.
+  `RuntimeIdentifiers` is `win-x64` in the application. Both projects are Windows only, the test
+  project sets `UseWindowsForms` as well because it references a Windows Forms executable.
+- All build properties live directly in the two `.csproj` files and are duplicated there. There is
+  **no** `Directory.Build.props` in this repository.
 - `TreatWarningsAsErrors` is enabled, so every warning breaks the build, NuGet warnings (`NU****`)
   from restore included. A clean build reports zero warnings, keep it that way.
 - `NU1803` (HTTP source usage during restore) is the one warning suppressed via `NoWarn`. Fix
@@ -59,10 +81,21 @@ dotnet build src/RucksackSolver.sln -c Release
   vulnerable transitive package fails the build too.
 - Versions come from GitVersion.MsBuild out of the git tags, for example `1.0.8-1` for the first
   commit after tag `1.0.7`. Never edit a version property or an assembly version by hand.
+- There is no publish script, no setup project and no installer. The application is framework
+  dependent, a target machine needs the installed .NET 10 desktop runtime.
 - Restore needs nuget.org. If a private feed is configured globally on the machine and answers 404
   for public packages, restore fails with `NU1301`. Then build with an explicit source:
   `dotnet build src/RucksackSolver.sln --source https://api.nuget.org/v3/index.json`.
-- There are no automated tests, a behaviour change is verified by running the application: load
+- Tests are MSTest, in the single test project `src/RucksackSolver.Tests`, which follows the same
+  package set as the sibling repositories: `Microsoft.NET.Test.Sdk`, `MSTest.TestAdapter`,
+  `MSTest.TestFramework`, `coverlet.collector` and `GitVersion.MsBuild`. `dotnet test` runs 21
+  tests, they need no network and no fixture outside the repository. The tests of `ConfigLoader`
+  and `FileWriter` write into their own directory below `Path.GetTempPath()` and delete it
+  afterwards. The solver tests are the exception, `RucksackSolver` writes `Table.csv` and
+  `Solution.txt` next to its own assembly, so those two files appear in the output directory of the
+  test project and are deleted before and after every test. Never claim a test run happened without
+  running it.
+- Beyond the tests, a behaviour change is verified by running the application: load
   `RucksackObjects.xml`, calculate, and check `Solution.txt` and `Table.csv` next to the
   executable.
 
@@ -113,9 +146,18 @@ Do not silently "clean up" these, they are existing behaviour:
 - **The FPTAS reports scaled prices.** `SolveFptas` divides every price by `K` before filling the
   table, and the returned solution carries those divided prices, so its `Value` is roughly the real
   value divided by `K`. That is the point of the approximation scheme, the selected objects are
-  what matters, not the number.
-- **`Config` cannot fail to exist.** `Main.config` is initialized with `new()` and `ConfigLoader`
-  never returns `null`, so an empty configuration means an empty object list, not a null reference.
+  what matters, not the number. The scaling happens on copies, the objects handed in by the caller
+  keep their prices.
+- **`B` decides the size of the table.** The table is indexed by the weight, so `Init` allocates
+  `objectCount + 1` times `B + 1` integers and `Table.csv` gets one line per capacity value. The
+  numeric field of the form allows up to 1000000, which is 36 MB of table and a million lines of
+  CSV for eight objects. That is slow but correct, do not size the table by the prices again.
+- **Nothing below the form opens a dialog.** `ConfigLoader` throws a
+  `ConfigNotProperlyLoadedException`, the form catches it and shows the message box. Keep it that
+  way, a message box inside `Implementation` would block the tests with a modal window.
+- **`Config` is never null.** `Main.config` is initialized with `new()` and `ConfigLoader` either
+  returns a configuration or throws, so an empty configuration means an empty object list, not a
+  null reference. `ButtonCalculateClick` therefore checks the object count, not the reference.
 - **The application prints nothing.** It is a `WinExe` without console output. Judge a run by the
   two written files and by the message box, not by stdout.
 - **AppVeyor badge without CI in the repository.** `README.md` links an AppVeyor build that is
