@@ -38,10 +38,11 @@ public class RucksackSolver : IRucksackSolver
     /// <param name="rucksackObjectsParam">The rucksack objects.</param>
     /// <param name="b">The b value.</param>
     /// <returns>The <see cref="RucksackSolution"/>.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown if the b value is negative.</exception>
     /// <seealso cref="IRucksackSolver"/>
     public RucksackSolution Solve(List<RucksackObject> rucksackObjectsParam, int b)
     {
-        this.Init(rucksackObjectsParam);
+        this.Init(rucksackObjectsParam, b);
         this.FillTable(b);
         return this.CalculateSolution(b, "Dynamic Programming");
     }
@@ -54,10 +55,12 @@ public class RucksackSolver : IRucksackSolver
     /// <param name="b">The b value.</param>
     /// <param name="k">The k value.</param>
     /// <returns>The <see cref="RucksackSolution"/>.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown if the b value is negative or the k value isn't
+    /// positive.</exception>
     /// <seealso cref="IRucksackSolver"/>
     public RucksackSolution SolveFptas(List<RucksackObject> rucksackObjectsParam, int b, int k)
     {
-        this.InitFptas(rucksackObjectsParam, k);
+        this.InitFptas(rucksackObjectsParam, b, k);
         this.FillTable(b);
         return this.CalculateSolution(b, "Dynamic Programming with FPTAS");
     }
@@ -118,29 +121,39 @@ public class RucksackSolver : IRucksackSolver
     }
 
     /// <summary>
-    /// Initializes the rucksack objects.
+    /// Initializes the rucksack objects and the table of the function values. The table is indexed by the weight,
+    /// so it needs a column for every capacity from zero up to and including the b value.
     /// </summary>
     /// <param name="rucksackObjectsParam">The rucksack objects.</param>
-    private void Init(List<RucksackObject> rucksackObjectsParam)
+    /// <param name="b">The b value.</param>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown if the b value is negative.</exception>
+    private void Init(List<RucksackObject> rucksackObjectsParam, int b)
     {
+        ArgumentOutOfRangeException.ThrowIfNegative(b);
         this.rucksackObjects = rucksackObjectsParam;
-        var n = this.rucksackObjects.Count * this.rucksackObjects.Max(x => x.Price);
-        this.valuesOfFunction = new int[this.rucksackObjects.Count + 1, n];
+        this.valuesOfFunction = new int[this.rucksackObjects.Count + 1, b + 1];
     }
 
     /// <summary>
-    /// Initializes the FPTAS.
+    /// Initializes the FPTAS. The prices are scaled down on copies of the given objects, the objects of the caller
+    /// stay untouched, otherwise a second run would scale the same prices again.
     /// </summary>
     /// <param name="rucksackObjectsParam">The rucksack objects.</param>
+    /// <param name="b">The b value.</param>
     /// <param name="k">The k value.</param>
-    private void InitFptas(List<RucksackObject> rucksackObjectsParam, int k)
+    /// <exception cref="ArgumentOutOfRangeException">Thrown if the b value is negative or the k value isn't
+    /// positive.</exception>
+    private void InitFptas(List<RucksackObject> rucksackObjectsParam, int b, int k)
     {
-        this.Init(rucksackObjectsParam);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(k);
 
-        foreach (var rucksackObject in this.rucksackObjects)
+        var scaledRucksackObjects = rucksackObjectsParam.Select(rucksackObject => new RucksackObject
         {
-            rucksackObject.Price /= k;
-        }
+            Price = rucksackObject.Price / k,
+            Weight = rucksackObject.Weight
+        }).ToList();
+
+        this.Init(scaledRucksackObjects, b);
     }
 
     /// <summary>

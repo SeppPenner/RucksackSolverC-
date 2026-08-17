@@ -19,5 +19,7 @@ public interface IConfigLoader
     /// </summary>
     /// <param name="fileName">The file name.</param>
     /// <returns>A <see cref="Config"/> object.</returns>
+    /// <exception cref="ConfigNotProperlyLoadedException">Thrown if the file can't be read or doesn't contain a
+    /// valid configuration.</exception>
     Config LoadConfiguration(string fileName);
 }

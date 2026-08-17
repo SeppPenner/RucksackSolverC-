@@ -22,6 +22,8 @@ public class ConfigLoader : IConfigLoader
     /// </summary>
     /// <param name="fileName">The file name.</param>
     /// <returns>A <see cref="Config"/> object.</returns>
+    /// <exception cref="ConfigNotProperlyLoadedException">Thrown if the file can't be read or doesn't contain a
+    /// valid configuration. The caller shows the message, this class never opens a dialog itself.</exception>
     /// <seealso cref="IConfigLoader"/>
     public Config LoadConfiguration(string fileName)
     {
@@ -32,8 +34,7 @@ public class ConfigLoader : IConfigLoader
         }
         catch (Exception ex)
         {
-            MessageBox.Show(ex.StackTrace, ex.Message);
-            return new();
+            throw new ConfigNotProperlyLoadedException($"The configuration file {fileName} couldn't be loaded", ex);
         }
     }
 

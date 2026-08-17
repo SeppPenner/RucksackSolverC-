@@ -25,41 +25,30 @@ public class FileWriter : IFileWriter
     /// <seealso cref="IFileWriter"/>
     public void WriteTableToFile(string fileName, int[,] table)
     {
+        var rowCount = table.GetLength(0);
+        var columnCount = table.GetLength(1);
         using var file = File.AppendText(fileName);
-        file.WriteLine(DateTime.Now.ToString("dd.MM.yyyy HH24:mm:ss-fff") + ":");
-        file.Write("alpha,");
-        var dimensionX = table.GetLength(0);
-        var dimensionY = table.GetLength(1);
+        file.WriteLine(GetTimestamp() + ":");
+        var header = new StringBuilder("alpha");
 
-        for (var row = 0; row < dimensionX - 2; row++)
+        for (var row = 1; row < rowCount; row++)
         {
-            if (row == dimensionX - 3)
-            {
-                file.WriteLine(row + 1);
-            }
-            else
-            {
-                file.Write(row + 1 + ",");
-            }
+            header.Append(',').Append(row);
         }
 
-        for (var col = 0; col < dimensionY; col++)
+        file.WriteLine(header.ToString());
+
+        for (var col = 0; col < columnCount; col++)
         {
-            for (var row = 1; row < dimensionX; row++)
+            var line = new StringBuilder();
+            line.Append(col);
+
+            for (var row = 1; row < rowCount; row++)
             {
-                if (row == 1)
-                {
-                    file.Write(col + ",");
-                }
-                else if (row == dimensionX - 1)
-                {
-                    file.WriteLine(table[row, col]);
-                }
-                else
-                {
-                    file.Write(table[row, col] + ",");
-                }
+                line.Append(',').Append(table[row, col]);
             }
+
+            file.WriteLine(line.ToString());
         }
     }
 
@@ -73,7 +62,16 @@ public class FileWriter : IFileWriter
     public void WriteSolutionToFile(string fileName, RucksackSolution solution)
     {
         using var file = File.AppendText(fileName);
-        file.WriteLine(DateTime.Now.ToString("dd.MM.yyyy HH24:mm:ss-fff") + ":");
+        file.WriteLine(GetTimestamp() + ":");
         file.WriteLine(solution.ToString());
+    }
+
+    /// <summary>
+    /// Gets the timestamp that separates the blocks of two runs inside the appended files.
+    /// </summary>
+    /// <returns>The timestamp as <see cref="string"/>.</returns>
+    private static string GetTimestamp()
+    {
+        return DateTime.Now.ToString("dd.MM.yyyy HH:mm:ss-fff", CultureInfo.InvariantCulture);
     }
 }

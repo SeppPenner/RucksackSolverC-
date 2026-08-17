@@ -48,6 +48,17 @@ public partial class Main : Form
     }
 
     /// <summary>
+    /// Shows the error message of the given exception. The message is the text of the box, the stack trace is
+    /// appended below it, a stack trace as window title would be unreadable.
+    /// </summary>
+    /// <param name="ex">The exception.</param>
+    private static void ShowErrorMessage(Exception ex)
+    {
+        var text = $"{ex.Message}{Environment.NewLine}{Environment.NewLine}{ex.StackTrace}";
+        MessageBox.Show(text, @"Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+    }
+
+    /// <summary>
     /// Sets the title.
     /// </summary>
     private void SetTitle()
@@ -62,12 +73,20 @@ public partial class Main : Form
     /// <param name="e">The event args.</param>
     private void ButtonLoadConfigClick(object sender, EventArgs e)
     {
-        var dialog = new OpenFileDialog { Filter = @"XML (*.xml)|*.xml" };
-        var result = dialog.ShowDialog();
+        using var dialog = new OpenFileDialog { Filter = @"XML (*.xml)|*.xml" };
 
-        if (result == DialogResult.OK)
+        if (dialog.ShowDialog() != DialogResult.OK)
         {
-            this.config = this.configLoader.LoadConfiguration("RucksackObjects.xml");
+            return;
+        }
+
+        try
+        {
+            this.config = this.configLoader.LoadConfiguration(dialog.FileName);
+        }
+        catch (Exception ex)
+        {
+            ShowErrorMessage(ex);
         }
     }
 
@@ -80,7 +99,7 @@ public partial class Main : Form
     {
         try
         {
-            if (this.config == null)
+            if (this.config.RucksackObjects.Count == 0)
             {
                 throw new ConfigNotProperlyLoadedException("The configuration wasn't loaded properly");
             }
@@ -103,7 +122,7 @@ public partial class Main : Form
         }
         catch (Exception ex)
         {
-            MessageBox.Show(ex.StackTrace, ex.Message);
+            ShowErrorMessage(ex);
         }
     }
 
