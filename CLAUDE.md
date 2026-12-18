@@ -69,7 +69,7 @@ dotnet build src/RucksackSolver.sln -c Release
 dotnet test src/RucksackSolver.sln -c Release
 ```
 
-- Single target framework `net10.0-windows` in both projects, no multi-targeting.
+- Single target framework `net11.0-windows` in both projects, no multi-targeting.
   `RuntimeIdentifiers` is `win-x64` in the application. Both projects are Windows only, the test
   project sets `UseWindowsForms` as well because it references a Windows Forms executable.
 - All build properties live directly in the two `.csproj` files and are duplicated there. There is
